@@ -1,0 +1,14 @@
+--- a/src/os/WiFi11.c	2026-12-05 03:28:01
++++ b/src/os/WiFi11.c	2026-12-05 03:28:01
+@@ -885,7 +885,10 @@
+   static uint32_t frame[HTC_FRAME_MAX / 4];
+   uint8_t *b = (uint8_t *)frame;
+   uint32_t padded = htc_pad(HTC_HDR_LENGTH + len);
+-  int block = (style == HTC_W_BLOCK || style == HTC_W_BLOCK4);
++  /* CMD53 byte mode carries its length in 9 bits (1..512), so a frame padded to
++   * more than 512 bytes (a TCP segment with over 442 bytes of data) has to go in
++   * block mode, as ath6kl's HIF does for anything of a block or more. */
++  int block = (style == HTC_W_BLOCK || style == HTC_W_BLOCK4) || padded > 512u;
+   int secure = 0;
+ 
+   if (padded > HTC_FRAME_MAX)

@@ -1,0 +1,12 @@
+# Never commit these: the update signing key, the file that holds it, and build output.
+tools/update.key
+# written by build.sh, has the key in it
+src/build_info.h
+dist/
+release/
+FTPServer.bin
+*.bak
+*.new
+host/build/
+__pycache__/
+.DS_Store
