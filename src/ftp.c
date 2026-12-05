@@ -76,6 +76,8 @@ static struct {
   uint32_t pasv_next;
   int pasv_wait, pasv_ext;
   uint32_t pasv_t;
+  int sent_on;            /* channel 1 is listening on the control port to turn a second client away */
+  uint32_t sent_t;
 
   XferState xs;
   XferKind xk;
@@ -242,6 +244,7 @@ static void data_drop(int hard) {
     fn_close(FN_DATA, hard);
   S.dmode = D_NONE;
   S.pasv_wait = 0;
+  S.sent_on = 0; /* the "second client" listener, if it was the one closed */
 }
 
 /* The transfer is over, one way or another: close the data connection, and
@@ -1252,6 +1255,7 @@ static void end_session(int hard) {
   S.pasv_wait = 0;
   S.st.transferring = 0;
   fn_close(FN_DATA, 1);
+  S.sent_on = 0;
   fn_close(FN_CTRL, hard);
   S.cs = C_CLOSING;
   S.cs_t = fn_millis();
@@ -1331,6 +1335,35 @@ static int starts_with_cmd(const char *line, const char *cmd) {
   return !strncasecmp(line, cmd, n) && (line[n] == 0 || line[n] == ' ');
 }
 
+/* The console accepts one control connection, so a client that opens a second one
+ * (FileZilla does, for transfers) would just wait and time out. While the data
+ * channel is idle it listens on the control port too, and answers a second client
+ * at once with 421, which clients such as FileZilla take as "use one connection".
+ * A transfer needs the channel back: PASV, PORT and the like drop this listener first. */
+static void sentinel_step(uint32_t now) {
+  if (S.sent_on) {
+    FnState st = fn_state(FN_DATA);
+    if (st == FN_OPEN) {
+      static const char m[] = "421 Only one connection at a time: use your first connection.\r\n";
+      fn_write(FN_DATA, m, (int)sizeof m - 1);
+      fn_close(FN_DATA, 0);
+      S.sent_on = 0;
+      S.sent_t = now;
+      logf_("second connection turned away");
+    } else if (st != FN_WAITING) {
+      fn_close(FN_DATA, 1);
+      S.sent_on = 0;
+      S.sent_t = now;
+    }
+    return;
+  }
+  if (S.xs != X_NONE || S.dmode != D_NONE || S.pasv_wait || S.close_after || since(now, S.sent_t) < 300u)
+    return;
+  S.sent_t = now;
+  if (fn_free(FN_DATA) && fn_listen(FN_DATA, S.cfg.port) == FN_OK)
+    S.sent_on = 1;
+}
+
 static int session_step(uint32_t now) {
   int work = 0, busy;
   FnState st;
@@ -1360,6 +1393,7 @@ static int session_step(uint32_t now) {
     work = 1;
   if (S.xs != X_NONE && xfer_step(now))
     work = 1;
+  sentinel_step(now);
   flush_out();
 
   st = fn_state(FN_CTRL);

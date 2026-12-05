@@ -49,7 +49,7 @@ Edit it from the Files app or from a PC, then start the app again.
 
 ## Limits
 
-- **One client at a time.** The console's Wi-Fi core accepts one control connection, and the second TCP connection is used for file data. Set your client to use one connection.
+- **One client at a time.** The console's Wi-Fi core accepts one control connection, and the second TCP connection is used for file data. A second client is turned away at once with `421`; FileZilla then falls back to its first connection (if transfers still time out, set the Site Manager's connection limit to 1).
 - **About 50 KB/s.** The console's Wi-Fi code cannot send a TCP segment with more than 442 bytes of data (an SDIO byte-mode length field is 9 bits), so the app keeps at most 440 bytes unacknowledged. Details and a proposed fix for AuroraOS: [docs/wifi-large-segments.md](docs/wifi-large-segments.md).
 - **No encryption** (no FTPS/SFTP): use it on a network you trust. It can read and write the whole card, including `/Aurora` and `AURORAOS.BIN`.
 - `TYPE A` (ASCII) is treated as binary: bytes are never changed.

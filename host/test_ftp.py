@@ -144,6 +144,34 @@ def run():
             d.close()
             check("listing after idling completes", f.getresp().startswith("226"))
 
+        print("a second client")
+        t0 = time.time()
+        s2 = socket.create_connection(("127.0.0.1", srv.port), 5)
+        s2.settimeout(5)
+        greeting = s2.recv(200).decode(errors="replace")
+        check("a second connection is answered with 421 at once",
+              greeting.startswith("421") and time.time() - t0 < 2, greeting.strip())
+        s2.close()
+        ok2 = True
+        for i in range(3):  # and again: the listener comes back each time (a moment after the last one closed)
+            s3 = None
+            for _ in range(30):
+                try:
+                    s3 = socket.create_connection(("127.0.0.1", srv.port), 5)
+                    break
+                except ConnectionRefusedError:
+                    time.sleep(0.1)
+            ok2 = s3 is not None
+            if not ok2:
+                break
+            s3.settimeout(5)
+            ok2 = s3.recv(200).startswith(b"421")
+            s3.close()
+            if not ok2:
+                break
+        check("... every time", ok2)
+        check("the first session is unharmed", f.pwd() == "/")
+
         print("directories")
         f.mkd("docs")
         f.cwd("docs")
