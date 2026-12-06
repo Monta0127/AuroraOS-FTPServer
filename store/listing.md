@@ -5,7 +5,7 @@ account.aurora3ds.xyz/developer > Publish a new app
 | Field | Value |
 |---|---|
 | Name | `FTP Server` |
-| Developer | your nickname (it is shown with the app; the form says not your real name) |
+| Developer | `Monta0127` (shown with the app; the form says not your real name) |
 | Category | `App` |
 | Summary | `Copy files to and from your SD card over Wi-Fi with any FTP client.` |
 | Store address | `ftp-server` (3-24 lowercase letters, digits, dashes; **cannot be changed later**; if taken: `ftp-server-3ds`) |
@@ -27,7 +27,7 @@ Needs AuroraOS Beta 8 or later and a Wi-Fi network saved in Settings > Wi-Fi.
 
 One client at a time: in FileZilla, set "Limit number of simultaneous connections" to 1 in the Site Manager. Speed is about 50 KB/s because of a limit in the console's Wi-Fi code. FTP is not encrypted, so use it on a network you trust. The password is random (six digits, made on the first run); edit SD:/Aurora/Apps/C/FTPServer/ftpd.ini to change it, to make the server read-only or to change the port.
 
-Open source (GPL-3.0).
+Open source (GPL-3.0). Made for AuroraOS: thanks to the AuroraOS team.
 ```
 
 ## The checkbox

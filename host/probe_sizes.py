@@ -6,9 +6,9 @@
 For each size it uploads a file, downloads it back, and prints whether every
 byte arrived, how the data connection ended and how long it took. A failing
 size costs about 7 s (the console gives up on unacknowledged data after 6 s).
-Press Y on the console between runs to change its "send window" and run again:
-if a small window makes the large sizes pass, the console's Wi-Fi core stalls
-when too much data is in flight.
+To change the console's "send window" (the bytes it keeps unacknowledged, 440 by
+default) put a line `window=N` in ftpd.ini (0 = no limit) and restart the app:
+with no limit, sizes above 442 fail; with the default they pass.
 
 It creates and deletes files named ftpd_probe_<size>.bin in the card's root.
 """

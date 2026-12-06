@@ -1,4 +1,6 @@
-/* FTP Server for AuroraOS: serves the SD card over FTP on the console's
+/* Copyright (C) 2026 Monta0127. GNU GPL v3, see LICENSE.
+ *
+ * FTP Server for AuroraOS: serves the SD card over FTP on the console's
  * Wi-Fi. Start it from the Home Menu (or Files / Terminal), connect with any
  * FTP client to the address shown on the top screen, log in with the user and
  * password shown there, and copy files.
@@ -76,6 +78,16 @@ static void log_scroll(int dir) {
 static char g_update_url[128] = DEFAULT_UPDATE_URL;
 static int g_update_on = 1;
 
+/* How many bytes may be in flight (sent, not yet acknowledged) on a data connection: 440 B.
+ * The console's Wi-Fi code cannot send a TCP segment with more than 442 bytes of data: the
+ * frame is padded to 128-byte blocks and written with one SDIO byte-mode CMD53, whose length
+ * field is 9 bits (WiFi11.c, wifi_cmd53), so anything padded above 512 bytes is cut. The core
+ * sends up to 512 bytes per segment, so at most 440 bytes may be outstanding. See
+ * docs/wifi-large-segments.md. `window=` in ftpd.ini (0 = no limit) exists only for the
+ * experiments described there; it is not written to the file and not shown in the README. */
+#define SEND_WINDOW 440
+static uint32_t g_window = SEND_WINDOW;
+
 static void config_path(char *out, size_t max) {
   snprintf(out, max, "%s/ftpd.ini", app_dir());
 }
@@ -145,6 +157,10 @@ static void config_load(FtpConfig *c) {
       c->anonymous = atoi(eq) != 0;
     } else if (!strcmp(line, "readonly")) {
       c->readonly = atoi(eq) != 0;
+    } else if (!strcmp(line, "window")) {
+      long w = strtol(eq, NULL, 10);
+      if (w >= 0)
+        g_window = (uint32_t)w;
     } else if (!strcmp(line, "update")) {
       g_update_on = atoi(eq) != 0;
     } else if (!strcmp(line, "update_url")) {
@@ -176,26 +192,6 @@ static void size_text(char *out, size_t max, uint64_t bytes) {
 }
 
 static uint32_t g_speed_kbs;
-
-/* How many bytes may be in flight (sent, not yet acknowledged) on a data
- * connection. Y cycles it, to find out what the console's Wi-Fi core copes with. */
-/* The first SAFE_WINDOWS are safe; the rest let segments over 442 bytes out, which the
- * console's Wi-Fi cannot send (see above), and are only reachable with L + Y. */
-static const uint32_t WINDOWS[] = {440, 256, 128, 0, 512, 1024};
-#define SAFE_WINDOWS 3
-/* Starts at 440 B. The console's Wi-Fi code cannot send a TCP segment with more than 442
- * bytes of data: the frame is padded to 128-byte blocks and written with one SDIO byte-mode
- * CMD53, whose length field is 9 bits (WiFi11.c, wifi_cmd53), so anything padded above 512
- * bytes is cut. The core sends up to 512 bytes per segment, so at most 440 bytes may be
- * outstanding. See docs/wifi-large-segments.md. */
-static int g_win = 0;
-
-static void window_text(char *out, size_t max) {
-  if (WINDOWS[g_win])
-    snprintf(out, max, "%u B", (unsigned)WINDOWS[g_win]);
-  else
-    snprintf(out, max, "no limit");
-}
 
 static void speed_update(const FtpStatus *st, uint32_t now) {
   static uint32_t t0;
@@ -424,11 +420,8 @@ static void draw_top(const FtpConfig *cfg, const FtpStatus *st) {
   gfx_print(SCREEN_TOP, MX, 221, FONT_SMALL, DIM, "B  Quit");
   snprintf(tmp, sizeof tmp, "%s", BUILD_ID);
   gfx_print(SCREEN_TOP, 400 - MX - gfx_text_width(FONT_SMALL, tmp), 221, FONT_SMALL, RGB(84, 90, 106), "%s", tmp);
-  if (g_win >= SAFE_WINDOWS) {
-    gfx_print(SCREEN_TOP, 100, 221, FONT_SMALL, BAD, "Unsafe send window: press Y");
-  } else if (g_win != 0) {
-    window_text(a, sizeof a);
-    gfx_print(SCREEN_TOP, 100, 221, FONT_SMALL, DIM, "Send window %s", a);
+  if (g_window == 0 || g_window > SEND_WINDOW) { /* set in ftpd.ini: large downloads will break */
+    gfx_print(SCREEN_TOP, 100, 221, FONT_SMALL, BAD, "Unsafe send window (ftpd.ini)");
   } else if (cfg->readonly) {
     gfx_print(SCREEN_TOP, 100, 221, FONT_SMALL, DIM, "Read-only");
   }
@@ -493,7 +486,6 @@ static uint32_t ui_signature(const FtpStatus *st, const char *ip) {
   h = mix(h, (uint32_t)(st->xfer_bytes >> 14)); /* every 16 KB */
   h = mix(h, g_speed_kbs);
   h = mix(h, st->recent_seq);
-  h = mix(h, (uint32_t)g_win);
   h = mix(h, (uint32_t)g_show_log);
   h = mix(h, g_show_log ? g_log_seq : 0u);
   h = mix(h, g_show_log ? (uint32_t)g_log_off : 0u);
@@ -646,9 +638,9 @@ int main(void) {
     return 0;
 
   ftp_init(&cfg);
-  fn_set_window(WINDOWS[g_win]);
+  fn_set_window(g_window);
   ftp_set_log(on_log);
-  on_log("FTP server starting");
+  { char m[64]; snprintf(m, sizeof m, "FTP Server %s by Monta0127", BUILD_ID); on_log(m); }
 
   for (;;) {
     const FtpStatus *st;
@@ -678,17 +670,6 @@ int main(void) {
             next_scroll = now + 50u;
           }
         }
-      }
-      if (hid_keys_down() & KEY_Y) {
-        char w[24];
-        int unsafe_n = (int)(sizeof WINDOWS / sizeof WINDOWS[0]) - SAFE_WINDOWS;
-        if (hid_keys_held() & KEY_L) /* L + Y: the experiment values, which break large downloads */
-          g_win = g_win < SAFE_WINDOWS ? SAFE_WINDOWS : SAFE_WINDOWS + (g_win - SAFE_WINDOWS + 1) % unsafe_n;
-        else
-          g_win = g_win < SAFE_WINDOWS ? (g_win + 1) % SAFE_WINDOWS : 0;
-        fn_set_window(WINDOWS[g_win]);
-        window_text(w, sizeof w);
-        { char m[40]; snprintf(m, sizeof m, "send window: %s", w); on_log(m); }
       }
     }
     st = ftp_status();

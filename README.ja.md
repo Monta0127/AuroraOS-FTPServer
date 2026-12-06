@@ -141,7 +141,7 @@ host/
 
 **原因（推定）と対処**: コンソールのWi-Fiは、データが443バイト以上のTCPセグメントを送れません（SDIO CMD53バイトモードの長さ欄が9ビットで、
 128バイト単位に切り上げた長さが512を超えると途切れる）。アプリは未送達（未ACK）のデータを440バイトまでに制限して回避しています
-（3DSのYボタンで440→256→128と切り替え可。上限なし・512・1024は大きなダウンロードが壊れるので **L + Y** のときだけ選べ、画面に赤い警告が出る）。詳細とOS側の修正案: [`docs/wifi-large-segments.md`](docs/wifi-large-segments.md)
+（実験用に `ftpd.ini` の `window=`（バイト数、0は上限なし）で変えられます。440を超える値は大きなダウンロードが壊れるので、上画面に赤い警告が出ます）。詳細とOS側の修正案: [`docs/wifi-large-segments.md`](docs/wifi-large-segments.md)
 
 ## テスト（PC上）
 
@@ -158,14 +158,27 @@ host/build_sim.sh  && FTPD_BIN=$PWD/host/build/ftpd_sim python3 host/test_ftp.py
 環境変数で模擬コアの挙動を変えられます: `SIM_CLOSE_MS`（FINの完了にかかる時間）、`SIM_ALIVE_MS`（ウォッチドッグ）、
 `SIM_LISTENER_ABORT_HANG=1`（listenerへのリセットをコアが無視する最悪ケース）、`TEST_IDLE_S`（放置テスト）。
 
-### 何が確認済みで、何が未確認か
+### 何を確認したか
 
 | | |
 |---|---|
 | ✅ 確認済み | FTPプロトコル全体（ftplib・curlで、アップ/ダウンロード、一覧、再開、アクティブ/パッシブ、中断、パス脱出の拒否、読み取り専用、パスワード失敗）。AddressSanitizer/UBSan付き |
 | ✅ 確認済み | `net_aurora.c` のロジック（チャネル選択の規律、解放、ウォッチドッグへの追従、クローズ遅延）を**模擬コア**上で |
 | ✅ 確認済み | devkitARM 16.1.0 で警告なしにビルドでき、`AURC` 形式の `FTPServer.bin`（約210 KB）ができること |
-| ⚠️ 未確認 | **実機（3DS）での動作**。2チャネル同時使用、listen、実際のWi-Fi。AuroraOS自身のドキュメントも、2チャネル/listenは「実機で試した記録なし」としています |
+| ✅ 確認済み | **実機（New 3DS）での動作**。2チャネル同時使用、listen、実際のWi-Fi。FileZillaからの一覧・アップロード・ダウンロード・名前変更・移動 |
 
-模擬コアは `docs/wifi.md` の記述から作った**想定**であり、実際のコアが同じ挙動をする証明にはなりません。
+模擬コアは `docs/wifi.md` の記述から作った**想定**であり、実際のコアが同じ挙動をする証明にはなりません（実機では上の通り確認済みです）。
 実機で動かないときは、画面下の **Log** と上画面のエラー表示（"Not connected to Wi-Fi" / "AuroraOS too old" など）が手がかりになります。
+
+## 作者・クレジット・ライセンス
+
+作者: **Monta0127**（Copyright (C) 2026 Monta0127）
+
+**クレジット**
+
+- **[AuroraOS](https://github.com/TeamAuroraOS/AuroraOS)**（AuroraOSチーム）: このアプリが動くカスタムOSと、ビルドに使っているC SDK。Wi-Fiコアの2本目のTCP接続とlisten（Beta 8、コア127以降）を使っています。開発に関わるすべての方に感謝します。
+- AuroraOSの**Wi-Fiドライバ**（全ての通信がここを通ります）は、ath6klドライバを元に、**Octoblimp** さんが3DSに移植したものです。
+
+**ライセンス**
+
+**GNU GPL v3** で配布しています（[LICENSE](LICENSE)）。AuroraOS C SDKでビルドするため、AuroraOSの一部（ランタイムとネットワークのコード）がアプリに入っており、そのためソースを公開しています。それらの部分は元のライセンスのままです（Wi-Fi・ネットワークのコードはGPL-2.0、BearSSLはMIT、newlibはBSD系）。詳しくは[AuroraOSのライセンス表記](https://github.com/TeamAuroraOS/AuroraOS#license)を見てください。

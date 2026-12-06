@@ -74,6 +74,15 @@ export PATH=$DEVKITPRO/devkitARM/bin:$PATH
 
 Layout: `src/ftp.c` is the protocol (no console dependencies), `src/net_aurora.c` the two-channel TCP layer on the Wi-Fi core, `src/main.c` the screens.
 
-## License and credits
+## Credits and license
 
-This app is built with the AuroraOS C SDK and contains parts of AuroraOS (the runtime and the network code), so it is distributed under the **GNU GPL**: see [LICENSE](LICENSE) (GPL-3.0). The Wi-Fi network code from AuroraOS stays GPL-2.0, BearSSL is MIT; see the [AuroraOS license notes](https://github.com/TeamAuroraOS/AuroraOS#license). Thanks to the AuroraOS team.
+Made by **Monta0127**. Copyright (C) 2026 Monta0127.
+
+**Credits**
+
+- **[AuroraOS](https://github.com/TeamAuroraOS/AuroraOS)** by the AuroraOS team: the custom firmware this app runs on and the C SDK it is built with. The app uses the Wi-Fi core's two TCP connections and its listening support (Beta 8, core 127+). Thank you to everyone who works on it.
+- The console's **Wi-Fi driver** in AuroraOS, which every transfer goes through, comes from the ath6kl driver and was ported to the 3DS by **Octoblimp**.
+
+**License**
+
+The app is distributed under the **GNU GPL v3**: see [LICENSE](LICENSE). It is built with the AuroraOS C SDK and so contains parts of AuroraOS (the runtime and the network code), which is why it is open source. Those parts keep their own licenses: the Wi-Fi and network code stays GPL-2.0, BearSSL is MIT, newlib is BSD-style. See the [AuroraOS license notes](https://github.com/TeamAuroraOS/AuroraOS#license).
